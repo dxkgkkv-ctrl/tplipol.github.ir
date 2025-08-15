@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تبلی پول</title>
+<style>
+    body { font-family: sans-serif; direction: rtl; text-align: center; background: #f5f5f5; margin: 0; }
+    .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px #ccc; }
+    h1 { color: #2196f3; }
+    button { padding: 10px 20px; margin: 5px; border: none; border-radius: 8px; background: #2196f3; color: white; cursor: pointer; font-size: 16px; }
+    button:hover { background: #1976d2; }
+    .hidden { display: none; }
+    iframe { width: 100%; height: 300px; border: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+    th { background: #eee; }
+    .timer { font-size: 22px; color: red; font-weight: bold; }
+    .ad-box { border: 1px solid #ddd; margin: 10px 0; padding: 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+
+<div id="loginPage" class="container">
+    <h1>ورود به تبلی پول</h1>
+    <input type="text" id="username" placeholder="نام کاربری"><br><br>
+    <input type="password" id="password" placeholder="رمز عبور"><br><br>
+    <button onclick="login()">ورود / ثبت‌نام</button>
+</div>
+
+<div id="mainPage" class="container hidden">
+    <h1>لیست تبلیغات</h1>
+    <div id="adsList"></div>
+    <button onclick="refreshAds()">بروزرسانی تبلیغات</button>
+    <button onclick="showTransactions()">مشاهده تراکنش‌ها</button>
+    <button onclick="showWithdraw()">برداشت درآمد</button>
+    <button onclick="showHelp()">آموزش</button>
+</div>
+
+<div id="adPage" class="container hidden">
+    <h1>مشاهده تبلیغ</h1>
+    <div class="timer" id="timer">10</div>
+    <iframe id="adFrame"></iframe>
+</div>
+
+<div id="transactionsPage" class="container hidden">
+    <h1>تراکنش‌ها</h1>
+    <table id="transactionsTable">
+        <tr><th>نام تبلیغ</th><th>مدت</th><th>زمان</th></tr>
+    </table>
+    <button onclick="downloadReport()">دانلود گزارش</button>
+    <button onclick="resetTransactions()">ریست تراکنش‌ها</button>
+    <button onclick="backToMain()">بازگشت</button>
+</div>
+
+<div id="withdrawPage" class="container hidden">
+    <h1>برداشت درآمد</h1>
+    <p>برای برداشت درآمد، حداقل ۵ تبلیغ باید دیده باشید. بعد از درخواست برداشت، تراکنش‌ها ریست می‌شوند.</p>
+    <button onclick="window.open('https://rubika.ir/taplipol','_blank')">درخواست برداشت</button>
+    <button onclick="resetTransactions()">ریست تراکنش‌ها</button>
+    <button onclick="backToMain()">بازگشت</button>
+</div>
+
+<div id="helpPage" class="container hidden">
+    <h1>آموزش و قوانین</h1>
+    <p>۱- هر تبلیغ را به طور کامل ببینید (۱۰ ثانیه)</p>
+    <p>۲- پس از دیدن تبلیغ، تراکنش شما ذخیره می‌شود.</p>
+    <p>۳- با حداقل ۵ تبلیغ دیده شده می‌توانید درخواست برداشت دهید.</p>
+    <p>۴- هرگونه تقلب باعث مسدود شدن حساب می‌شود.</p>
+    <button onclick="backToMain()">بازگشت</button>
+</div>
+
+<script>
+let ads = [
+    {name: "تبلیغ تصویری ۱", url: "https://example.com"},
+    {name: "تبلیغ تصویری ۲", url: "https://example.com"},
+    {name: "تبلیغ متنی ۱", url: "https://example.com"},
+    {name: "تبلیغ متنی ۲", url: "https://example.com"},
+    {name: "تبلیغ میان‌مطلب", url: "https://example.com"},
+    {name: "تبلیغ ویژه", url: "https://example.com"}
+];
+let transactions = JSON.parse(localStorage.getItem("transactions") || "[]");
+let currentAd = null;
+let timerInterval = null;
+
+function login(){
+    let u = document.getElementById("username").value.trim();
+    let p = document.getElementById("password").value.trim();
+    if(u==="" || p===""){ alert("نام کاربری و رمز عبور را وارد کنید"); return; }
+    localStorage.setItem("username", u);
+    localStorage.setItem("password", p);
+    showMain();
+}
+
+function showMain(){
+    document.getElementById("loginPage").classList.add("hidden");
+    document.getElementById("mainPage").classList.remove("hidden");
+    refreshAds();
+}
+
+function refreshAds(){
+    let list = document.getElementById("adsList");
+    list.innerHTML = "";
+    ads.forEach((ad, index) => {
+        let div = document.createElement("div");
+        div.className = "ad-box";
+        div.innerHTML = `<strong>${ad.name}</strong><br><button onclick="viewAd(${index})">مشاهده تبلیغ</button>`;
+        list.appendChild(div);
+    });
+}
+
+function viewAd(index){
+    currentAd = ads[index];
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("adPage").classList.remove("hidden");
+    document.getElementById("adFrame").src = currentAd.url;
+    let timeLeft = 10;
+    document.getElementById("timer").innerText = timeLeft;
+    timerInterval = setInterval(()=>{
+        timeLeft--;
+        document.getElementById("timer").innerText = timeLeft;
+        if(timeLeft<=0){
+            clearInterval(timerInterval);
+            transactions.push({name: currentAd.name, duration: "10 ثانیه", time: new Date().toLocaleString()});
+            localStorage.setItem("transactions", JSON.stringify(transactions));
+            backToMain();
+        }
+    },1000);
+}
+
+function backToMain(){
+    document.querySelectorAll(".container").forEach(el=>el.classList.add("hidden"));
+    document.getElementById("mainPage").classList.remove("hidden");
+}
+
+function showTransactions(){
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("transactionsPage").classList.remove("hidden");
+    let table = document.getElementById("transactionsTable");
+    table.innerHTML = "<tr><th>نام تبلیغ</th><th>مدت</th><th>زمان</th></tr>";
+    transactions.forEach(t=>{
+        table.innerHTML += `<tr><td>${t.name}</td><td>${t.duration}</td><td>${t.time}</td></tr>`;
+    });
+}
+
+function downloadReport(){
+    let text = "گزارش تراکنش‌ها\n";
+    transactions.forEach(t=>{
+        text += `${t.name} | ${t.duration} | ${t.time}\n`;
+    });
+    text += "\nکد امنیتی: " + btoa(localStorage.getItem("username") + Date.now());
+    let blob = new Blob([text], {type: "text/plain"});
+    let link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "transactions.txt";
+    link.click();
+}
+
+function resetTransactions(){
+    transactions = [];
+    localStorage.setItem("transactions", "[]");
+    alert("تراکنش‌ها ریست شد");
+    backToMain();
+}
+
+function showWithdraw(){
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("withdrawPage").classList.remove("hidden");
+}
+
+function showHelp(){
+    document.getElementById("mainPage").classList.add("hidden");
+    document.getElementById("helpPage").classList.remove("hidden");
+}
+
+if(localStorage.getItem("username")){
+    showMain();
+}
+</script>
+
+<!-- کد یکتانت -->
+<script>
+!function(e,t,n){e.yektanetAnalyticsObject=n,e[n]=e[n]||function(){e[n].q.push(arguments)},e[n].q=e[n].q||[];var a=t.getElementsByTagName("head")[0],r=new Date,c="https://cdn.yektanet.com/superscript/7TwbWpbF/native-IranChatGPT-43623/yn_pub.js?v="+r.getFullYear().toString()+"0"+r.getMonth()+"0"+r.getDate()+"0"+r.getHours(),s=t.createElement("link");s.rel="preload",s.as="script",s.href=c,a.appendChild(s);var l=t.createElement("script");l.async=!0,l.src=c,a.appendChild(l)}(window,document,"yektanet");
+</script>
+
+</body>
+</html>
